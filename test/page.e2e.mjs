@@ -135,6 +135,15 @@ await page.waitForFunction(() => /Stopped/.test(document.getElementById("sound-m
 assert.equal(await page.locator("#sound-stop").isHidden(), true);
 assert.equal(await page.locator("#sound-play").isDisabled(), false);
 
+// the firmware choice: WaveX holds ten, so eleven chosen is refused for it and fine for the default; the choice is remembered
+assert.equal(await page.locator("#sound-fw").inputValue(), "radiofoundry");
+assert.equal(await page.locator("#sound-fw-note").textContent(), "");
+await page.selectOption("#sound-fw", "wavex");
+assert.match(await text("#sound-fw-note"), /WaveX holds 10 satellites/);
+assert.match(await text("#sound-info"), /1 chosen: about \d+ seconds/);
+assert.equal(await page.evaluate(() => localStorage.getItem("sat-tle-tools:sound-firmware")), "wavex", "kept for the next visit");
+await page.selectOption("#sound-fw", "radiofoundry");
+
 // 3: connect; the radio's satellites are listed (step 4) before anything is written, and its ISS (older data) starts ticked
 await page.click("#connect-btn");
 await page.waitForSelector("#stored-list .item");

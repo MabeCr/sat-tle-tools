@@ -23,7 +23,10 @@ let stored = [];		// the radio's list, as sat.list gives it
 let tles = new Map();		// the element sets read from the source
 const picked = new Set();	// catalog numbers the user chose to write
 const touched = new Set();	// ones the user ticked or cleared themselves: a connect doesn't change those
-const SLOTS = 32;		// what the radio holds
+const SLOTS = 32;		// what a RadioFoundry radio holds (cable writes); a sound's limit is the chosen firmware's: sound.FIRMWARES
+const FW_KEY = "sat-tle-tools:sound-firmware";
+let soundFw = sound.DEFAULT_FIRMWARE;	// which firmware the sound is made for
+try { const k = localStorage.getItem(FW_KEY); if (k && sound.FIRMWARES[k]) soundFw = k; } catch { /* private mode */ }
 let playing = null;		// the sound being played (lib/sound.js playAudio), if any
 
 function say(el, text, cls = "") {
@@ -456,19 +459,22 @@ function soundSets() {
 }
 
 function renderSound() {
-	const sets = soundSets(), n = sets.length;
-	$("sound-play").disabled = !n || n > SLOTS || !!playing;
-	$("sound-save").disabled = !n || n > SLOTS;
+	const sets = soundSets(), n = sets.length, fw = sound.FIRMWARES[soundFw], slots = fw.slots;
+	$("sound-play").disabled = !n || n > slots || !!playing;
+	$("sound-save").disabled = !n || n > slots;
+	$("sound-fw-note").textContent = soundFw === "wavex"
+		? "WaveX holds 10 satellites. One it already has is updated when your set is newer; a new one is added only while there is room, and the radio says how many it could not store. Names are cut to 15 characters, and the arming details are left out (WaveX has its own)."
+		: "";
 	if (playing) return;
 	if (!n) say($("sound-info"), "Nothing is chosen yet: tick satellites in step 2.");
-	else if (n > SLOTS) say($("sound-info"), `${n} chosen: a sound carries ${SLOTS} at most. Choose fewer.`, "bad");
-	else say($("sound-info"), `${n} chosen: about ${Math.round(sound.seconds(sets))} seconds, every satellite sent twice.`);
+	else if (n > slots) say($("sound-info"), `${n} chosen: ${fw.label} takes ${slots} at most in one sound. Choose fewer.`, "bad");
+	else say($("sound-info"), `${n} chosen: about ${Math.round(sound.seconds(sets, 2, 48000, 0, soundFw))} seconds, every satellite sent twice.`);
 }
 
 function playSound() {
 	const sets = soundSets();
 	try {
-		playing = sound.playAudio(sets);
+		playing = sound.playAudio(sets, { firmware: soundFw });
 	} catch (e) {
 		say($("sound-msg"), e.message, "bad");
 		return;
@@ -491,7 +497,7 @@ function playSound() {
 
 function saveSound() {
 	const sets = soundSets();
-	const { samples, rate, seconds } = sound.encode(sets, { rate: 48000 });
+	const { samples, rate, seconds } = sound.encode(sets, { rate: 48000, firmware: soundFw });
 	const url = URL.createObjectURL(new Blob([sound.toWav(samples, rate)], { type: "audio/wav" }));
 	const a = document.createElement("a");
 	a.href = url;
@@ -531,6 +537,12 @@ function init() {
 	$("clear-btn").addEventListener("click", () => { for (const n of picked) touched.add(n); picked.clear(); renderSets(); });
 	$("clock-too").addEventListener("change", renderCount);
 	$("update-btn").addEventListener("click", (e) => run(e.target, $("clock-msg"), updateRadio));
+	$("sound-fw").value = soundFw;
+	$("sound-fw").addEventListener("change", () => {
+		soundFw = $("sound-fw").value;
+		try { localStorage.setItem(FW_KEY, soundFw); } catch { /* private mode */ }
+		renderSound();
+	});
 	$("sound-play").addEventListener("click", playSound);
 	$("sound-stop").addEventListener("click", () => playing?.stop());
 	$("sound-save").addEventListener("click", (e) => run(e.target, $("sound-msg"), async () => saveSound()));

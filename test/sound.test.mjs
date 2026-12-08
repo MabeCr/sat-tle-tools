@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { BAUD, GAP_MS, LEAD_MS, MARK_HZ, PREAMBLE_FLAGS, PROFILE_KEYS, SPACE_HZ, buildFrame, cleanName, encode, fcs, frameTones, framesFor, hex, profileOk, seconds, tleOk, tonesPacked, toWav } from "../lib/sound.js";
+import { FIRMWARES, prepare, BAUD, GAP_MS, LEAD_MS, MARK_HZ, PREAMBLE_FLAGS, PROFILE_KEYS, SPACE_HZ, buildFrame, cleanName, encode, fcs, frameTones, framesFor, hex, profileOk, seconds, tleOk, tonesPacked, toWav } from "../lib/sound.js";
 
 const V = JSON.parse(readFileSync(new URL("./sound_vectors.json", import.meta.url)));
 const profileOf = (v) => Object.fromEntries(PROFILE_KEYS.map((k) => [k, v[k]]));
@@ -130,4 +130,35 @@ test("a WAV file holds the audio as 16 bit mono", () => {
 	let peak = 0;
 	for (let i = 0; i < samples.length; i++) peak = Math.max(peak, Math.abs(v.getInt16(44 + i * 2, true)));
 	assert.ok(Math.abs(peak - 0.6 * 32767) < 40, `peak ${peak}`);
+});
+
+test("WaveX: the radio's own names, names of 15 characters, no arming, ten satellites", () => {
+	const so = V.good[1];
+	const prof = { name: "SO-50", norad: 27607, ...profileOf(V.good.find((g) => g.arm_tone)) };
+	const sets = [
+		{ name: "SAUDISAT 1C (SO-50)", l1: so.line1, l2: so.line2, profile: prof },
+		{ name: "A NAME OF MORE THAN FIFTEEN CHARACTERS", l1: ISS.l1, l2: ISS.l2, profile: null },
+	];
+	const w = prepare(sets, "wavex");
+	assert.equal(w[0].name, "SO-50", "the profile's name, which is the one on the radio");
+	assert.equal(w[1].name, "A NAME OF MORE", "cut to 15 characters");
+	assert.ok(w[1].name.length <= 15);
+	assert.equal(w[0].profile.arm_tone, 0); assert.equal(w[0].profile.arm_ms, 0); assert.equal(w[0].profile.armed_s, 0);
+	assert.equal(w[0].profile.up_hz, prof.up_hz, "the frequencies stay");
+	const r = prepare(sets, "radiofoundry");
+	assert.equal(r[0].name, "SAUDISAT 1C (SO-50)", "RadioFoundry keeps the catalog's name");
+	assert.equal(r[0].profile.arm_tone, prof.arm_tone, "and the arming");
+	assert.equal(framesFor(sets, 1, "wavex")[0].length, 6 + 5 + 138 + 16, "name SO-50, a version 2 frame");
+	assert.equal(framesFor(sets, 1, "wavex")[0][1], 2);
+});
+
+test("WaveX takes ten at most; RadioFoundry thirty-two", () => {
+	const set = { name: "X", l1: ISS.l1, l2: ISS.l2 };
+	assert.equal(FIRMWARES.wavex.slots, 10);
+	assert.equal(framesFor(Array(10).fill(set), 1, "wavex").length, 10);
+	assert.throws(() => framesFor(Array(11).fill(set), 1, "wavex"), /holds 10/);
+	assert.equal(framesFor(Array(11).fill(set), 1).length, 11, "the default is unchanged");
+	assert.throws(() => framesFor(Array(33).fill(set), 1), /holds 32/);
+	assert.equal(encode(Array(10).fill(set), { firmware: "wavex", rate: 8000 }).frames, 20);
+	assert.throws(() => encode(Array(11).fill(set), { firmware: "wavex" }), /holds 10/);
 });

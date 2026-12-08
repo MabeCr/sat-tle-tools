@@ -30,6 +30,7 @@ tracking (`SAT` in the features list of its `version`). Plain files, no build st
    The frequencies go in the same frames (a version 2 frame, 16 bytes more a satellite), under the same rule on the radio. It needs
    a radio whose firmware can receive it (a satellite build with *Receive sound*); the signal is specified in the firmware
    repository's `docs/spec/sound-transfer.md`. Only the satellites you chose are sent, up to 32.
+   **Radio firmware** (above the Play button) says which firmware the sound is for. *RadioFoundry satellite firmware* is the default. *WaveX DM-32* sends at most 10 (that radio holds 10), under the names the radio itself uses ("ISS", "SO-50": it matches a satellite by catalog number and name), cut to 15 characters, and without the arming fields (WaveX has its own). On WaveX a satellite the radio already has is updated when the set is newer; a new one is stored only while there is room, and the radio's screen says how many it could not store. The choice is remembered in the browser. The sound itself is the same frame for both (`lib/sound.js`, `FIRMWARES`).
 4. **On the radio**: what the radio holds, read when you connect (so you can look before writing) and again after a
    write. *Delete* removes one.
 5. **Advanced**: the *retune test* and *diagnostics*.

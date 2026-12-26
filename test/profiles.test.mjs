@@ -29,3 +29,7 @@ test("every profile in the table fits in a sound frame", () => {
 	const g = V.good[0];
 	for (const p of PROFILES) assert.notEqual(buildFrame(1, 0, 1, p.name, g.line1, g.line2, p), null, p.name);
 });
+
+test("SO-131, whose catalog number is past 99999, has its profile", () => {
+	assert.deepEqual(profileFor(101101), { norad: 101101, name: "SO-131", up_hz: 145925000, down_hz: 436888000, up_tone: 0, arm_tone: 0, arm_ms: 0, armed_s: 0 });
+});

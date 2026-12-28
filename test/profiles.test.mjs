@@ -33,3 +33,8 @@ test("every profile in the table fits in a sound frame", () => {
 test("SO-131, whose catalog number is past 99999, has its profile", () => {
 	assert.deepEqual(profileFor(101101), { norad: 101101, name: "SO-131", up_hz: 145925000, down_hz: 436888000, up_tone: 0, arm_tone: 0, arm_ms: 0, armed_s: 0 });
 });
+
+test("RS40S is receive only, and RS95S has its uplink tone", () => {
+	assert.deepEqual(profileFor(57172), { norad: 57172, name: "RS40S", up_hz: 0, down_hz: 437625000, up_tone: 0, arm_tone: 0, arm_ms: 0, armed_s: 0 });
+	assert.deepEqual(profileFor(67291), { norad: 67291, name: "RS95S", up_hz: 145920000, down_hz: 436950000, up_tone: 670, arm_tone: 0, arm_ms: 0, armed_s: 0 });
+});
